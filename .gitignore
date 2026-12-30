@@ -1,0 +1,22 @@
+# Godot editor and local builds
+.godot/
+*.import
+*.translation
+/build/
+/dist/
+*.exe
+*.pck
+*.tmp
+*.log
+# Local configuration, logs and saves
+.env
+.env.*
+secrets/
+data/logs/
+data/saves/
+*.jsonl
+__pycache__/
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
