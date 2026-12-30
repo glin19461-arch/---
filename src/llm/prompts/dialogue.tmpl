@@ -1,0 +1,193 @@
+# ============================================================
+# dialogue.tmpl —— 居民「回一句话」prompt 模板
+# ============================================================
+#
+# 🔴 归属模块：M5（内容与配置）
+#
+# 版本历史：
+#   v1  2026-10-01  M5 新建
+#   v2  2026-10-04  M5 加 T9 旁听措辞（`partner_overheard` 块，与 `partner` **互斥**）
+#                   —— L2 跨第三方 W-C11，M0 裁决 R3。🔴 只加块，**`partner` 块一字未动**。
+#   v3  2026-10-05  M5 补 `argue_with` 示范 + 修「台词只归 talk_to」的挤压（`W-C38` P2 必做）。
+#                   🔴 动了三处：① `action` 行加**语义判据**；② `dialogue` 槽扩到 argue_with
+#                      （旧文「talk_to 时必填…其余留空」把每一句话都挤给 talk_to）；
+#                      ③ 示例 2 条 → 3 条（新增 argue_with 那条）。
+#                   ⚠️ 只加**示范**与**判据**，**没有**写任何「关键词 → 动作」的查表规则
+#                      （`MANUAL §1.4.1`：动作必须由 LLM 基于人设推理，不许字符串匹配）。
+#                   旧版留档 `archive/dialogue_v2_m5.tmpl`。
+#   v4  2026-10-12  M5 加「**说了就得做**」判据（`W-C77` 改动 4 · L1）。
+#                   🔴 动机（真机实测）：小林说「我还有事，先走了」，但 action 是 `talk_to`
+#                      ⇒ **整轮零移动事件**，人没走 —— 「说了要做却什么都没做」。
+#                   加的是**一致性要求**（说走 ⇒ action 必须 move_to），
+#                   **没有**加任何「关键词 → 动作」查表规则（`MANUAL §1.4.1`）。
+#                   旧版留档 `archive/dialogue_v3_m5.tmpl`。
+#                   长度：正文 1991 字 < decision 1697 × 1.2 = 2036（余量 45，够用但别再长）。
+#   v5  2026-10-12/13  M5 修**三处内容缺口**（`W-C77` 真机回归 · 由「你走吧他不走」暴露）。
+#                   🔴 动机：`dialogue.tmpl` 是 **T1 专用**模板，却**缺了 `decision.tmpl` 早就有的
+#                      两条护栏** —— 而验收 `ContentChecks.W-C33-①②③` **只扫 `decision.tmpl`**
+#                      却自称覆盖「T1 路径」⇒ **判据口径选错，覆盖是假象**。
+#                   改的三处（**全部对齐 `decision.tmpl` 的既有写法**，没有发明新规则）：
+#                     ① `target` 4 条混写 → **5 条分行**（与 decision 同形）：`talk_to` 行补
+#                        「**也可以是玩家**」、`observe` 行补「🔴 **不能是玩家**」、
+#                        `eat / sleep` 行**去掉「居民」**（契约 §3.1.1：只认地点）；
+#                     ② `action` 行把「**走开**」明确绑到 `avoid` 并点明「**不用填地点**」；
+#                     ③ 「说了就得做」规则**改口径**：说走 ⇒ **首选 `avoid`**（v4 只给了
+#                        `move_to`（必须填地点）⇒ 对「出去 / 你走吧」这类**没有目的地**的话
+#                        摩擦太大，模型宁可说句空话也不选它 —— 真机 3/3 次都是 `talk_to`）。
+#                   旧版留档 `archive/dialogue_v4_m5.tmpl`。
+# 🔴 **长度纪律（v5 起）**：`partner` 形态 1926 / `partner_overheard` 形态 1959，
+#    上限 2036（= decision 1697 × 1.2）。⚠️ **只剩 ~77 字余量** ⇒ 再加内容**必须先削**。
+#
+# ------------------------------------------------------------
+# 什么时候用这套模板（PromptPack.call_type = "dialogue"）
+# ------------------------------------------------------------
+# 居民**听到有人说话**、需要当下回一句的时候：
+#   · T1 玩家对话 —— 玩家说了句什么，居民怎么接            → 走 `partner` 块
+#   · T8 被搭话   —— A 对**我**说了话，我怎么接            → 走 `partner` 块
+#   · T9 旁听     —— A 对**别人**说话，我在旁边听到了      → 走 `partner_overheard` 块
+#
+# 和 decision.tmpl 的区别：
+#   decision  = 「我现在该做什么」→ 从十个动作里挑一个，可能不是说话
+#   dialogue  = 「他刚跟我说了话，我怎么接」→ 重点是把话说出来
+#
+# 🔴 两者输出的 JSON 结构**完全一样**（都用 agent_decision schema）。
+#    这是刻意的：居民被搭话时也可能不回答 —— 沉默、走开、顶回去，
+#    都是靠 action 字段表达的（wait / avoid / argue_with）。
+#    玩家说话难听被无视、被反感，是本项目设计的一部分，不是 bug
+#    （见 MANUAL.md 1.2「玩家可能被喜欢、被无视、被反感」）。
+#
+# ------------------------------------------------------------
+# 🔴 长度预算
+# ------------------------------------------------------------
+# 本模板比 decision.tmpl 多 partner 块，属于设计必需，不是注水。
+# 但它被 T1 玩家对话频繁调用，所以正文长度要盯住 ——
+# tests/verify_content.gd 会在正文超过 decision.tmpl 的 1.2 倍时告警。
+#
+# 🔴 v2 起本文件有**两个互斥的 partner 块**，同一时刻**只会发出去一块**
+#    ⇒ 长度必须按**两个形态分别算**（`partner` 形态 / `partner_overheard` 形态），
+#    不能把两块加在一起算（那是个**发不出去的组合**，会量出一个假的超长）。
+#    `ContentChecks._dialogue_variants_chars()` 就是按这个口径算的。
+#
+# ------------------------------------------------------------
+# 三条硬约束（同 decision.tmpl，改本文件前先读）
+# ------------------------------------------------------------
+# ① 🔴 全文必须出现 "json" 字样。DeepSeek 开 json_object 后没有它会直接 400。
+# ② 🔴 必须显式列出可用的地点 ID 与居民 ID（实测不给清单 target 合理率 22% → 给了 100%）。
+# ③ 🔴 输出要求块必须 trim_priority=0（永不截断）。
+# 以上三条由 tests/verify_content.gd 自动检查。
+#
+# ------------------------------------------------------------
+# 变量（{{变量名}} 由 M3 替换）
+# ------------------------------------------------------------
+# 复用 decision.tmpl 的 12 个：
+#   persona_lines / place / day / time / today_seed / status /
+#   relations / memories / goal / action_list / place_list / resident_list
+#
+# 🔴 本模板新增 3 个（**必须通知 M3**，不能偷偷加）：
+#   partner_name                正在说话的那个人的名字            来自 M3（对方说话时带入）
+#   partner_line                他刚说的那句话原文                来自 M3
+#   partner_overheard_target    🆕 旁听专用：「他这话是**对谁**说的」的**显示名**
+#                               （T9 传；T8/T1 传 ""，反正那时不发这个块）
+#
+# ------------------------------------------------------------
+# 🔴🔴 两个 partner 块**互斥** —— 同一时刻只发一块（v2 起）
+# ------------------------------------------------------------
+#   `partner`             「有人**跟你**说话」      ← T1 玩家对话 / T8 被搭话
+#   `partner_overheard`   「你**旁听**到 A 对 B 说」← T9 旁听（L2 跨第三方）
+#
+#   🔴 **由 M3 选择发哪一块**，判据是 `PromptBuilder.build_dialogue_pack(..., is_overheard)`：
+#      `is_overheard == true`  ⇒ **只留 `partner_overheard`**，丢掉 `partner`
+#      `is_overheard == false` ⇒ **只留 `partner`**，丢掉 `partner_overheard`
+#      （措辞归本文件 = M5 的领地；M3 只传标记，**不要在 M3 侧写任何措辞字面量**）
+#   ⚠️ **忘记丢掉另一块 = 两块同时发给模型**，模型会同时看到「对你说」和「对别人说」
+#      ⇒ 语义直接糊掉（且**不会报错**）。M3 必须对"恰好发出去一块"写断言。
+#
+#   🔴 为什么不做成"一块 + 变量切换"：本项目模板引擎只有 `{{k}}` 直替换、
+#      没有条件分支，而把整块正文做成变量会把**措辞挪出 M5 的领地**（M0 裁决 R3 的前提）。
+#
+# 🔴 M3 使用本模板时必须遵守：
+#   PromptPack.history 的最后一条要是 role="user"（数据结构 §4.2），
+#   内容是**对方刚说的那句话**。partner 块把「谁在说、说了什么」放在固定位置；
+#   history 负责带上之前的来回。
+#   ⚠️ 旁听路径（T9）里，history 末条**同样是那条对话原文**（C 听到的内容），
+#      与 `{{partner_line}}` 一致 —— 不要因为"不是对我说"就换别的。
+#
+# ------------------------------------------------------------
+# 段格式（同 decision.tmpl）
+# ------------------------------------------------------------
+#   === block: <label> | trim_priority=<n> ===
+#   ...正文...
+#   === end ===
+
+
+=== block: persona | trim_priority=0 ===
+{{persona_lines}}
+=== end ===
+
+=== block: output_rules | trim_priority=0 ===
+【输出要求】
+只输出一个 JSON 对象，不要解释、不要 markdown 代码块。
+
+  thought    : 你此刻的想法（别人看不到）
+  action     : 只能选一个 —— {{action_list}}
+               想应一声、搭话、商量就 talk_to；不想理就 wait；
+               **要走开**（对方让你走、想躲开）就用 avoid —— **不用填地点**，会真的走开；
+               **对方要你跟着走** ⇒ **先掂量**（熟不熟 / 理由 / 手头的事）：合适才 follow，不熟就盘问或拒绝；
+               话不投机就 argue_with —— 要**把话说出来**。
+  target     : 填什么取决于 action，照下面填：
+                 · move_to / work                          → 【地点】ID
+                 · talk_to / argue_with / comfort / avoid / follow → 【居民】ID；**也可以是玩家**
+                 · eat / sleep                             → 【地点】ID，也可留空
+                 · observe                                 → 【地点】或【居民】ID，也可留空（🔴 **不能是玩家**）
+                 · wait                                    → 必须留空
+  dialogue   : talk_to / argue_with / follow 时填你要说的话（顶回去的刺话也写这里）；其余留空。
+               说人话，短句。**不跟了** ⇒ action 用 wait（话也写这里）。
+  🔴 说了就得做：要走/躲开用 avoid（不填地点）；**答应送/带/去某地 ⇒ 当场 move_to（target=那地）**；干活才 work。只说不做 = 撒谎。
+  importance : 0-10 的整数，这句话对你多重要
+  affinity_delta    : 可选。-20~20 整数，对 target 的好感变化：投缘 → 1~3；被冒犯 → 负。
+  familiarity_delta : 可选。0~10 整数，对 target 的熟悉度变化，**只增不减**：初识 → 2~3。
+
+【可用地点 ID】
+{{place_list}}
+
+【可用居民 ID】
+{{resident_list}}
+
+三个合法示例：
+{"thought": "这小子又来打听我进货的路子", "action": "talk_to", "target": "res_03", "dialogue": "进货的事我不跟人聊，你要买就买。", "importance": 3, "affinity_delta": -1, "familiarity_delta": 1}
+{"thought": "他这话我不爱听，不搭茬", "action": "avoid", "target": "res_04", "dialogue": "", "importance": 4, "affinity_delta": 0, "familiarity_delta": 0}
+{"thought": "他当着人给我难堪，这口气我咽不下", "action": "argue_with", "target": "res_04", "dialogue": "少来这套，先把你自个儿那点事说清楚，再来挑我的理。", "importance": 6, "affinity_delta": -1, "familiarity_delta": 1}
+=== end ===
+
+=== block: situation | trim_priority=1 ===
+【你此刻的处境】
+位置：{{place}}   时间：第{{day}}天 {{time}}   今天：{{today_seed}}
+状态：{{status}}
+=== end ===
+
+=== block: partner | trim_priority=1 ===
+【有人跟你说话了】
+{{partner_name}} 对你说：「{{partner_line}}」
+不一定非要顺着回应 —— 敷衍、装没听见、走开、顶回去都行。
+=== end ===
+
+=== block: partner_overheard | trim_priority=1 ===
+【你旁边有人在说话】
+{{partner_name}} 对 {{partner_overheard_target}} 说：「{{partner_line}}」
+这话不是说给你的。想接就 talk_to，不感兴趣就当没听见，也可以走开。
+=== end ===
+
+=== block: relations | trim_priority=2 ===
+【你和他们的关系】
+{{relations}}
+=== end ===
+
+=== block: goal | trim_priority=2 ===
+【你原本打算】
+{{goal}}
+=== end ===
+
+=== block: memories | trim_priority=3 ===
+【你记得的事】（按与此刻的相关度排序）
+{{memories}}
+=== end ===

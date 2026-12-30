@@ -1,0 +1,14 @@
+{
+  "_doc": "W-C78（P5）：物品表。kind=seed 可种（crop 指向 crops.json 的 id）；kind=crop 可卖（sell=收购价）。由 M5 供给，M2 消费（背包/买卖）。",
+  "_contract_version": "1.0",
+  "items": {
+    "turnip_seed":      {"name": "萝卜种子", "kind": "seed", "price": 20, "sell": 0, "crop": "turnip"},
+    "turnip":           {"name": "萝卜",     "kind": "crop", "price": 0, "sell": 35, "crop": "turnip"},
+    "potato_seed":      {"name": "土豆种子", "kind": "seed", "price": 30, "sell": 0, "crop": "potato"},
+    "potato":           {"name": "土豆",     "kind": "crop", "price": 0, "sell": 55, "crop": "potato"},
+    "pumpkin_seed":     {"name": "南瓜种子", "kind": "seed", "price": 80, "sell": 0, "crop": "pumpkin"},
+    "pumpkin":          {"name": "南瓜",     "kind": "crop", "price": 0, "sell": 180, "crop": "pumpkin"},
+    "strawberry_seed":  {"name": "草莓种子", "kind": "seed", "price": 60, "sell": 0, "crop": "strawberry"},
+    "strawberry":       {"name": "草莓",     "kind": "crop", "price": 0, "sell": 45, "crop": "strawberry"}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "_doc": "W-C78（P5）：作物生长表。🔴 形状照星露谷 Crop.cs —— phase_days 是各阶段所需天数，末位 99999 = 终止哨兵（防越界）。regrow_after>0 = 收获后可再生的天数。由 M5 供给，M2 日切结算消费。",
+  "_contract_version": "1.0",
+  "crops": {
+    "turnip":     {"name": "萝卜", "phase_days": [1, 1, 2, 2, 99999], "seasons": ["spring", "fall"], "regrow_after": 0, "yield": [1, 2], "seed_item": "turnip_seed",     "harvest_item": "turnip"},
+    "potato":     {"name": "土豆", "phase_days": [2, 2, 3, 2, 99999], "seasons": ["spring"],        "regrow_after": 0, "yield": [1, 3], "seed_item": "potato_seed",     "harvest_item": "potato"},
+    "pumpkin":    {"name": "南瓜", "phase_days": [3, 3, 4, 3, 99999], "seasons": ["fall"],          "regrow_after": 0, "yield": [1, 1], "seed_item": "pumpkin_seed",    "harvest_item": "pumpkin"},
+    "strawberry": {"name": "草莓", "phase_days": [2, 2, 2, 2, 99999], "seasons": ["spring"],        "regrow_after": 3, "yield": [1, 2], "seed_item": "strawberry_seed", "harvest_item": "strawberry"}
+  }
+}

@@ -1,0 +1,162 @@
+{
+  "_doc": "混合决策触发规则 T1-T8 + 涌现验收阈值。契约定义见 docs/架构说明.md §2、docs/契约/日志schema.md §3。",
+  "_contract_version": "1.0",
+  "_consumer_status": "🔴 2026-10-09 订正（W-C39 点②）：本段此前写「截至 2026-10-02 ... 尚无运行时消费方（src/agents/ 当前是空目录，M3 未开工）」—— **已过期**：M3 早已开工，现实测有多个运行时消费方。逐段现状：\n· `rules` 段 —— ✅ 有运行时消费方：`src/agents/AgentManager.gd`（默认路径常量）/ `LocalRules.gd`（读 T2 的 min_block_gap_game_sec、T4 的阻塞口径）/ `TriggerJudge.gd`（读各规则的 max_trigger_per_day / cooldown / 阈值）/ `ResidentAgent.gd`（转发 rules 给子组件）。✅ 另有测试消费方 `tests/ContentChecks.gd`（格式 + 键域校验）与 Σ配额哨兵（CALLS_PER_DAY 同源自检）。\n· `local_only_actions` 段 —— ✅ 有消费方：`src/agents/LocalRules.gd`（`local_only_actions.list`，这 5 类动作绝不调 LLM）。\n· `frequency_budget` 段 —— ✅ 有消费方：`tests/ContentChecks.gd` 的 Σ配额哨兵（读 expected_calls_per_day_per_agent 做同源自检）。\n· `emergence` 段 —— ✅ 有消费方：`tests/ContentChecks.gd` 与 `tests/observability/ObservabilityChecks.gd`（读 L1_spontaneous_event / L2_cascade_chain 阈值做涌现判据）。\n⇒ 结论：本文件**全部四段都有活的消费方**，不是死配置、请勿删除。现读指令：`grep -rn \"decision_rules\" src/ tests/ --include=*.gd`。\n⚠️ 沿革（保留）：本字段最初（2026-10-02）用于声明「M3 未开工、暂无运行时消费方」—— 那个判断在当时是对的，现已不成立；本节改为**逐段消费方台账**，避免再次整体过期。",
+  "_m5_revision": "2026-10-01 M5 复核：T5_valuable_encounter.min_affinity 由 60 改为 30（原值与 agents_config.json 的初始关系最高值 30 矛盾，会导致 T5 开局长期不触发）。其余阈值复核后保持不变。 ｜ 2026-10-05 P2 · T3 参数变更（M0 裁决 `docs/流程/裁决/M0-裁决-M3-W-C13冲突链.md` §4）：T3_social_conflict.min_importance **7→5**、max_trigger_per_day **2→1**；连带 frequency_budget.expected_calls_per_day_per_agent **17→16**（Σ配额 **170→160** 次/日）。依据：实测 importance 直方图 ≥5 覆盖 64%（⚠️ 样本 11 条、9 条同一人 ⇒ 初步值，待 M3 长跑复核）；成本硬约束（2/日拉满余量仅 0.19%）。🔴 三处联动：本文件 ↔ `tests/ContentChecks.gd` 的 `CALLS_PER_DAY` ↔ `docs/M5-内容规范.md §1.3`。",
+  "_core_principle": "LLM 只用于『需要语义理解或生成自然语言』的时刻，其余全部本地处理。本文件决定『什么时候调 LLM』。",
+  "_threshold_rule": "🔴 本文件只放**数值**。『哪些事件算 L1』『哪个 trigger 算自发』这类**判据**一律以 docs/契约/日志schema.md §4.1 / §4.2 为准，不在这里重复定义（曾经写过第二套口径，与契约相反，已删）。",
+
+  "rules": {
+    "T1_player_dialogue": {
+      "enabled": true,
+      "priority": 100,
+      "always_trigger": true,
+      "note": "玩家主动对话。必然触发，最高优先级，不受每日次数限制，也不受配额限制（配额只约束自发调用）。"
+    },
+
+    "T2_schedule_transition": {
+      "enabled": true,
+      "priority": 50,
+      "trigger_on_block_change": true,
+      "min_block_gap_game_sec": 600,
+      "note": "日程块切换。起床/上午/下午/傍晚/睡前，约 4-6 次/日。min_block_gap 防止过于密集的碎日程块把调用打爆。"
+    },
+
+    "T3_social_conflict": {
+      "enabled": true,
+      "priority": 80,
+      "conflict_actions": ["argue_with", "avoid"],
+      "min_importance": 5,
+      "max_trigger_per_day": 1,
+      "temperature_override": "high_tension",
+      "note": "感知到冲突类动作且重要性≥5。conflict_actions 用 Intent 白名单动作名（见 src/contract/Types.gd）。触发时温度切到 high_tension。",
+      "_revision_note": "🔴 2026-10-05（M0 裁决 `docs/流程/裁决/M0-裁决-M3-W-C13冲突链.md` §4）：min_importance 7→**5**（实测 importance 直方图 4:4/5:1/6:5/7:1 ⇒ ≥5 覆盖 64%、≥7 仅 9%；⚠️ 样本仅 11 条、其中 9 条来自同一人 ⇒ **初步值**，M3 20 日长跑后必须回填直方图复核）；max_trigger_per_day 2→**1**（🔴 **成本硬约束**：2 拉满 = 2×10 居民 = +20 ⇒ 104 次/日 = ¥0.406214 vs 上限 ¥0.407 ⇒ 余量 0.19% ≈ 撞线；降到 1 ⇒ 94 次 ⇒ 余量 9.79%）。🔴 成本核算一律按**标称上界**算，**不许按实测触发率**（M3 初版即栽在此）。"
+    },
+
+    "T4_schedule_blocked": {
+      "enabled": true,
+      "priority": 60,
+      "blocked_min_game_sec": 1800,
+      "requires_local_failure": true,
+      "max_trigger_per_day": 1,
+      "note": "目标地点被占用≥1800游戏秒（30分钟）。必须本地规则解决不了才升级到 LLM —— 否则会白烧配额。"
+    },
+
+    "T5_valuable_encounter": {
+      "enabled": true,
+      "priority": 70,
+      "min_affinity": 30,
+      "max_distance_tiles": 2,
+      "cooldown_game_sec": 7200,
+      "max_trigger_per_day": 2,
+      "note": "★关键设计。遇见好感≥30的居民且距离≤2格。缺了这条，对话会全挤在日程节点上，全镇人像约好了一样同时开口。cooldown 防止两人黏在一起反复触发。🔴 2026-10-10（W-C73）：3600→7200（2 游戏小时）—— 3600 太短，用户站在居民旁不动、每隔 1 游戏小时就被'重新热络招呼'一次（真机 tick 60→120 恰好卡在 3600 边界放行）。🔴 冷却**现在按对象分别记**（`judge_t5` 读 `prev_state.last_trigger_abs_by_target`）：与 A 聊过后、立刻遇到 B 仍能触发（不再被 A 冷却连坐）；而对**同一个对象**要等满 cooldown。",
+      "_per_target_note": "🔴 2026-10-10（W-C73）：「对同一对象」冷却 = `prev_state[\"last_trigger_abs_by_target\"][\"T5_valuable_encounter\"][<target_id>]`（由 `ResidentAgent._note_trigger()` 写）。语义：cooldown 是**每对关系**的，不是每人一个。⚠️ 旧结构 `last_trigger_abs`（per-agent）**保留作为兜底**（读不到 per-target 时回退）—— 见 `TriggerJudge.judge_t5()`。",
+      "_player_acquainted_note": "🔴 2026-10-10（W-C73）：**对已经聊过的玩家不再触发 T5 招呼**。判据 = `prev_state[\"player_acquainted\"]`（`ResidentAgent` 在 `_player_dialogue` 非空时置 true）⇒ `judge_t5` 把玩家从候选里剔除。语义：T5 对玩家的意义是'附近没有熟人时才会注意到你这个陌生人'——聊过就不是陌生人了。⚠️ 只影响**玩家**那一路，居民之间的 T5 不受影响。",
+      "_coupling": "🔴 min_affinity 与 config/agents_config.json 的 initial_relations 强耦合。原值 60 时，初始关系最高只有 30（小林↔阿May），等于 T5 开局几十天一次都不会触发 —— 正是本 note 里说的『显得机械』那个坑。现改为 30，并把三对关系的初始 affinity 提到 35（res_01↔res_04 老棋友 / res_02↔res_03 房东与租客 / res_03↔res_05 同辈），保证 T5 从第 1 天起就能起效。改任一侧必须同步看另一侧。"
+    },
+
+    "T6_daily_summary": {
+      "enabled": true,
+      "priority": 40,
+      "at_game_seconds": 79200,
+      "note": "每日总结（22:00）。反思机制的 v1 降级版：不做累计重要性阈值触发，改为每日一次。产出一条 reflection 类型记忆。"
+    },
+
+    "T7_seed_response": {
+      "enabled": true,
+      "priority": 65,
+      "requires_perception": true,
+      "max_trigger_per_day": 2,
+      "note": "感知到当日注入的种子事件。requires_perception = true 表示必须『身处该地点或经他人转述』才算感知到，不是全镇无条件知悉。"
+    },
+
+    "T8_addressed": {
+      "enabled": true,
+      "priority": 75,
+      "max_trigger_per_day": 2,
+      "note": "🔴 2026-10-03 新增（caused_by 第 2 步 · 居民对居民）。有人对我说话了 ⇒ 回应。**不是链根**：本规则产出的 Intent，其 trigger = 'T8_addressed'、caused_by = 说话者那条 dialogue 的 event_id（契约见 docs/契约/日志schema.md §3.1）。",
+      "_not_spontaneous": "🔴 本条**不算 L1 自发事件**（主对话 2026-10-03 裁决，口径乙）。理由：L1 衡量『居民**主动**发起事情』，而『别人跟我说话我回一句』是**被动**的 —— 算进 L1 会让数字虚涨且涨的不是我们要的。落地：日志schema §4.1 的链根分类表**不含 T8** ⇒ 落 `_ => system` 分支；且本规则产出的 caused_by 恒非空 ⇒ 永远不会成为链根 ⇒ 分类表走不到它。**因此加 T8 不改变 L1 的任何数字，只让 L2 的链变长。**",
+      "_anti_selfexcite": "🔴 自激防护（四层，详见 docs/契约/接口定义.md §8.4）：① per-pair 冷却（AgentManager._pair_last_feed，键 'actor>target'，1800 游戏秒）② 本条 max_trigger_per_day=2 ③ T5 现有 per-agent cooldown 3600 + 2 次 ④ DecisionCostGuard 全局 65 次/游戏日。",
+      "_priority_note": "75 = 高于 T5(70) / T7(65) / T4(60)，低于 T3(80) / T1(100)。理由：『有人在跟我说话』比『我碰巧遇到某人』更该优先回应 —— 不应答会显得像没听见。"
+    },
+
+    "T9_overheard": {
+      "enabled": true,
+      "priority": 78,
+      "max_trigger_per_day": 1,
+      "overhear_probability": 1.0,
+      "overhear_radius_tiles": 2,
+      "note": "🔴 2026-10-04 新增（L2 跨第三方 · W-C11）。**同地点第三人**旁听到 A 对 B 说话 ⇒ 插一句。与 T8 一样**不是链根**：产出的 trigger = 'T9_overheard'、caused_by = **它听到的那条 dialogue 的 event_id**（契约 docs/契约/日志schema.md §3.1/§4.1）。**与 T8 判据互斥**（T8 要 target==我，T9 要 target!=我）⇒ 同一条对话不会双重计费。",
+      "_not_spontaneous": "🔴 同 T8（口径乙）：被动反应不是『主动发起事情』⇒ 不算 L1；加它**不改变 L1 的任何数字**，只让 L2 的链能跨到第三个居民。",
+      "_radius_note": "🔴 overhear_radius_tiles **必须与 T5 的 max_distance_tiles 同值**（现均为 2）—— 否则出现两套『在场』定义。改一处要改两处。",
+      "_probability_note": "🔴 M0 裁定 **1.0**（不是 M2 建议的 0.2）：上界由 **max_trigger_per_day** 兜住（+10/日），不是概率；而实测旁听机会本就只 **2.15 次/日**，p=0.2 会把期望链压到 ~0.6 ⇒ **L2 又会挂**。留此字段作将来旋钮。",
+      "_priority_note": "78 = 高于 T8(75)，低于 T3(80)。理由：『有人当着我面跟别人说话』比『别人直接跟我说话』更该由冲突/第三人视角优先处理，但不应压过 T3 的当场冲突。",
+      "_cost_impact": "标称增量 = `max_trigger_per_day` 1 ⇒ 全局上界 **+10 次/日**（10 居民）。🔴 **别在这里写钱** —— 单价与守线随内容规模变，现读 `grep -n 'COST_PER_CALL_CNY\\|block_calls' src/agents/DecisionCostGuard.gd`；成本账统一见 `frequency_budget._cost_coupling`。⚠️ 实测增量待 M3 第二轮长跑回填（**不许拿推算当实测**）。",
+      "_wiring_note": "🔴 接线与判据都在 M3 侧（`AgentManager._feed_overhearers` 喂在场第三人 + `TriggerJudge.judge_t9`）；本段只是**数据**。M5 侧只负责 `overhear_probability` / `overhear_radius_tiles` 这两个可调数值，以及模板措辞（`dialogue.tmpl` 的 `partner_overheard` 块）。",
+      "_template_wording": "🔴 旁听必须走**不同措辞**（不能复用 `partner` 块的『对你说』——A 并没有对 C 说话）。落地：`dialogue.tmpl` 新增 `partner_overheard` 块 + `PromptBuilder.build_dialogue_pack(..., is_overheard)` 按标记**只保留其中一块**（细节见 docs/模块报告/M5-交付报告-T9配置段与旁听措辞.md §2）。"
+    },
+
+    "T10_approach_player": {
+      "enabled": true,
+      "priority": 72,
+      "max_trigger_per_day": 1,
+      "cooldown_game_sec": 3600,
+      "_cooldown_note": "🔴 2026-10-11（W-C75 步骤③）：**0 → 3600**（1 游戏小时）。原为 0（『上面已有 1/日 硬配额』），但真机实测暴露：玩家 15:10 说「你好」得到回应后，**15:13（2 分钟后）T10 又主动搭话**「刚才没问完」。⇒ 冷却不再从 0 起。同时 `judge_t10` 的冷却判据改为**按对象**（`last_trigger_abs_by_target`），**`T1` 命中时会写这个键** ⇒ 玩家刚跟他说完话，1 游戏小时内他不再主动搭话。⚠️ 读不到 per-target 时回退 per-agent（过渡兼容）。",
+      "note": "🔴 2026-10-04 新增（P1 关键路径 · M0 裁决 §4 硬阻塞①）。玩家就在身边 ⇒ 主动过去搭句话。字段值由 M3 给出、M0 认可，M5 只负责落配置。**缺本段 ⇒ `TriggerJudge.judge_t10()` 走 `_enabled()` 早退 ⇒ 功能不存在**（不只是『测不了』）。",
+      "_quota_note": "🔴 **每日次数必须手工查**：T10 不在 `TriggerJudge.SPONTANEOUS_RULES`（只有 T3/T4/T5/T7）⇒ `_quota_ok()` 对它恒 true ⇒ 只能靠本字段收口（同 T8/T9 的『坑 A』）。",
+      "_priority_note": "72 = 压过 T5(70) / T7(65) / T2(50)，低于 T8(75) / T9(78)。理由：『主动找玩家搭话』比『碰巧遇到熟人』更该拿到那一次调用，但不该抢在『有人正跟我说话』（T8）或『当着我的面跟别人说』（T9）之前。",
+      "_radius_note": "🔴 **刻意不写 `approach_radius_tiles`** —— `src/agents/TriggerJudge.gd` 的缺省回落到 T5 的 `max_distance_tiles`（现为 2）⇒ 避免两套『在场』定义（同上方 T9 的 `overhear_radius_tiles` 规矩）。真要改半径就改 T5，别在这里另开一套。",
+      "_l1_note": "🔴 根因 = **player**（M0 2026-10-04 裁定，`docs/契约/日志schema.md §4.1`）：T10 是**链根**（`caused_by == \"\"`）但**不算自发** ⇒ 不进 L1 统计，也不进任何 L2 链（链起点只取自 L1 事件）。与 T1 对称 —— 『因玩家而存在的事件』不分方向。判据以契约为准，本段只是数据。",
+      "_cost_impact": "标称 +1 次/人/日（与 T9 同量级）。🔴 **本段不写钱**：单价与守线随内容规模变，现读 `grep -n 'COST_PER_CALL_CNY\\|block_calls' src/agents/DecisionCostGuard.gd`；成本账统一见 `frequency_budget._cost_coupling`。"
+    }
+  },
+
+  "local_only_actions": {
+    "_note": "以下行为绝不调 LLM，全部本地规则处理。这是成本控制的核心。",
+    "list": [
+      "move_to_pathfinding",
+      "need_decay",
+      "greeting_template",
+      "scheduled_move",
+      "idle_wander"
+    ]
+  },
+
+  "frequency_budget": {
+    "expected_calls_per_day_per_agent": 16,
+    "_quota_authority": "🔴 W-C61（2026-10-06）**本段原有的两个『每（现实）小时』字段已删除**：`quota_per_hour_per_agent`（值 5，单居民调用配额的第二份定义）与 `expected_calls_per_hour_per_agent`（值 0.8，本就与 16/24 对不上、注释里已登记『无人消费』）。删除理由：① 全仓现读确认【零消费方】（.gd/.py/.sh/.json/.tmpl 全查）；② 与 `config/llm_config.json` 的 `quota.*` 是同一概念的第二套定义（项目明令禁止两套口径）；③ 改口径后它只剩『同名不同义』这一个作用。⇒ **单居民调用配额的唯一权威 = `config/llm_config.json` → `quota.per_game_hour_per_agent`（M1 领地）**；本段只留『日』口径的 `expected_calls_per_day_per_agent`（它被 `tests/ContentChecks.gd` 的 Σ配额哨兵消费）。现读指令：`grep -rn 'per_game_hour_per_agent' config/ src/`。",
+    "note": "T2(5)+T3(1)+T4(1)+T5(2)+T6(1)+T7(2)+T8(2)+**T9(1)**+**T10(1)** = **16** 次/日/居民（标称上界，非实测）≈ 0.67 次/**游戏**小时（W-C61 起配额口径 = 游戏小时，见 `_quota_authority`），远低于 5 次/游戏小时上限，余量留给玩家对话。🔴 T8 于 2026-10-03 加入（+2）、T9 于 2026-10-04 加入（+1）、**T10 于 2026-10-04 加入（+1）**、**T3 于 2026-10-05 由 2 降为 1（−1 · M0 裁决：成本硬约束）** —— 三者都有 per-pair 冷却 / 每日配额收口 ⇒ 实际增量低于标称。🔴 W-C61（2026-10-06）：本段 `expected_calls_per_hour_per_agent`（0.8）与 `quota_per_hour_per_agent`（5）**已删除** —— 前者陈旧且无人消费，后者是配额的第二套定义 ⇒ 权威收归 `config/llm_config.json`（理由见 `_quota_authority`）。",
+    "_cost_coupling": "🔴 2026-10-05 更新（**T3 配额 2→1**，10 居民档）：这 **16** 次/人/日 是成本估算的乘数（T2..T8 标称 14 + T9 标称 1 + **T10 标称 1**）。**标称上界（Σ配额）** = 10 居民 × 16 次 = **160 次/日** —— 它**不是守线**，是取不到的极端上界（T5 有 cooldown、T8/T9 有 per-pair 冷却、T9 还有概率旋钮、T10 有 1/日 配额且**要玩家在场**）。\n\n🔴🔴 **单价与守线一律现读，不要抄本段的数字** —— 它们随内容规模与参与者数变：`grep -n 'COST_PER_CALL_CNY\\|block_calls' src/agents/DecisionCostGuard.gd`。现档（2026-10-04）是**玩家在场**口径（`participants()` 含 `REQ032_NON_RESIDENT_PARTICIPANTS`）：上限 = ¥0.037 × 参与者数，`block_calls() = floor(上限 ÷ 单价)`。**判『有没有破线』看 `block_calls() × 单价`，不看 Σ配额**（护栏会先拒）。\n\n**实测日均 ≈ 72 次/日**（E-6，10 人档 20 游戏日；出处 `docs/报告/长跑/M0-E6长跑报告-10人档20日.md` §4）。T10 的标称增量 +1 次/人/日（+10/日，与 T9 同量级）；⚠️ **真实增量待 M3 长跑实测**，不许拿推算当实测。\n\n🔴 **2026-10-06（`W-C61`）：次数配额口径改成『游戏小时』后，现实时间的吞吐上限抬了约 86 倍**（现档 1 现实小时 ≈ 85.7 游戏小时 ⇒ 单居民 5 × 85.7 ≈ **428 次/现实小时**；⚠️ 契约 §3 写的『约 85 / 17 倍』是**单位混算**，真实倍数见 `config/llm_config.json` 的 `_quota_note`）⇒ **日成本守线（`block_calls()`，按现实日）成为唯一的『真钱』兜底** —— 判『破没破线』只认它，不认次数配额。⚠️ **推论（需 M3 真机确认）**：现实时间里真正会拒人的从 `quota` 变成 `budget` ⇒ 判据⑤的『连发 ≥3 次不被拒』要**同时记 `reason`**，否则可能是 budget 接管、现象照旧。⚠️ 契约 §2② 的「玩家对话独立桶」（丙）**本单未落地**：§4 核查（M3 正式报告 + M5 独立复核，结论一致）发现 `call_type == \"dialogue\"` 也被 **T8/T9（居民↔居民）**用（`src/agents/ResidentAgent.gd:413`）⇒ 按 `call_type` 开豁免会把 NPC 对话一并放掉。将来若落地，玩家侧调用**不再受次数桶管、只受日成本守线**。\n\n🔴 **本文件里任何调高触发频率或 `max_trigger_per_day` 的改动，都要先算一遍日成本，并同步 `docs/M5-内容规范.md` §1.3 与 `tests/ContentChecks.gd` 的常量**（三处任一处脱节 = 判据与实现脱钩）。`ContentChecks.gd` 有一条自检直接钉着 Σ配额：`CALLS_PER_DAY == expected_calls_per_day_per_agent × 居民数`。"
+  },
+
+  "emergence": {
+    "_doc": "『涌现』的可测化定义。这是『能自己涌现故事』这条成功标准的验收口径。",
+    "_authority": "🔴 判据权威在 docs/契约/日志schema.md §4.1（链根分类）与 §4.2（L1 判定）。本段只提供可调数值，不重复定义判据。曾经在这里写过第二套口径（qualifying_triggers / qualifying_event_types），与契约相反，已删除 —— 任何『哪些事件算 L1』的问题一律查契约，不要在本文件里找答案。",
+    "_counting_scope": "全局 —— 统计全部 L1 事件按 day 分组，看『出现 L1 事件的游戏日数量』。不是『同一居民跨 N 天』（后者严得多，契约未采用）。",
+
+    "verify_window_days": 20,
+
+    "L1_spontaneous_event": {
+      "_definition": "居民在没有任何外部触发（无玩家输入、无种子事件、无冲突）的情况下，自发生成的事件。判据见契约 §4.1 + §4.2，本段只给天数阈值。",
+      "_why_no_trigger_list": "契约 §4.1 已把 T1~T7 到『根因』的映射定死（T3/T4/T5/T7 → spontaneous；T1 → player；T2/T6/local_rule → schedule；seed → seed）。在本文件再列一份 trigger 清单就是第二套口径，必然与契约漂移。",
+      "min_distinct_days": 3
+    },
+
+    "L2_cascade_chain": {
+      "_definition": "一条**因果连通**的链：由链根事件出发沿 `caused_by` 溯源，连通子图内覆盖 **≥3 个不同居民**即算一条。🔴 **不要求「接力级联」（A→B→C 依次传递）——「星形」同样算通过**：一条对话引发 B 的回应（T8）+ C 的旁听（T9），三人即达标。判据以**权威实现** `tests/observability/EmergenceDetector.gd` 的 `detect_l2()` 为准（`MANUAL.md §1.5.2` S1b 同口径）。⚠️「接力链」是**更强的、尚未达成的目标**（见 W-C12），不要在报告里含糊成『L2 达标了』。",
+      "min_chain_length": 3,
+      "min_actors": 3,
+      "max_span_game_sec": 14400,
+      "max_chain_length": 12,
+      "detection_mode": "caused_by",
+      "note": "靠 EventRecord.caused_by 字段溯源。链长≥3、涉及≥3个不同居民、时间跨度≤14400游戏秒（240分钟）才算一条有效级联链。🔴 2026-10-04 更正（M0 裁决 R2）：此前本行写「B 的反应又引发 C 的反应」并称『max_chain_length 与环检测配合，防止 A→B→A→B 被误判成长链』——**两句都与权威实现不符**：① 实现按连通子图的**节点数/actor 数**判定，不按『依次接力』；② 环**不是**拒绝条件（有根的环照样通过，纯环不可见），且 `max_chain_length` 是**死键**（零引用，见 W-C14，删留由 M0 决）。",
+      "_span_computation": "🔴 跨度按『绝对游戏秒』算 = day*86400 + game_seconds。不要直接把两个 game_seconds 相减 —— 契约 §2.1 定义 game_seconds 是『当日秒数 0..86399』，跨天直接相减会把『day8 08:20 → day9 08:14』（真实间隔 88200 秒）算成几分钟，从而把超限的链误判为合法。"
+    },
+
+    "pass_criteria": {
+      "L1_pass": "在 20 游戏日窗口内，≥3 个不同游戏日出现 L1 自发事件",
+      "L2_pass": "在 20 游戏日窗口内，检测到 ≥1 条有效 L2 级联链",
+      "both_required": true
+    }
+  }
+}

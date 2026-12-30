@@ -1,0 +1,165 @@
+{
+  "_doc": "全镇街道中心线（W-C112 布局 v2 的单一事实源）。单位 = 格（1 格 = 16px，同 places.json rect）。from → to 为轴对齐（横或竖）中心线，两端端点含在内。kind: stone = 石板 3 格宽（中心线 c-1..c+1）；dirt = 泥土 2 格宽（c-1..c）。表现层 MapRenderer._rebuild_road_network() 与 W-C113 M2 街道寻路共用此表；任何道路格不得越过 x >= WorldObstacles.RIVER_WEST_CELL_X（336，东大河）。hubs = 露天可通行地点，居民可穿其内部在街道间接驳（四条主街只在广场内交汇；home_07 前院开口在渡口上）。",
+  "hubs": [
+    "plaza",
+    "dock"
+  ],
+  "roads": [
+    {
+      "id": "bei_jie",
+      "name": "北街",
+      "kind": "stone",
+      "from": [
+        200,
+        34
+      ],
+      "to": [
+        200,
+        120
+      ]
+    },
+    {
+      "id": "nan_jie",
+      "name": "南街",
+      "kind": "stone",
+      "from": [
+        200,
+        180
+      ],
+      "to": [
+        200,
+        236
+      ]
+    },
+    {
+      "id": "lao_jie",
+      "name": "老街",
+      "kind": "stone",
+      "from": [
+        16,
+        150
+      ],
+      "to": [
+        160,
+        150
+      ]
+    },
+    {
+      "id": "dukou_jie",
+      "name": "渡口街",
+      "kind": "stone",
+      "from": [
+        240,
+        150
+      ],
+      "to": [
+        296,
+        150
+      ]
+    },
+    {
+      "id": "zhenbei_lu",
+      "name": "镇北路",
+      "kind": "dirt",
+      "from": [
+        96,
+        56
+      ],
+      "to": [
+        295,
+        56
+      ]
+    },
+    {
+      "id": "hean_lu",
+      "name": "河岸路",
+      "kind": "dirt",
+      "from": [
+        295,
+        56
+      ],
+      "to": [
+        295,
+        236
+      ]
+    },
+    {
+      "id": "shan_dao",
+      "name": "山道",
+      "kind": "dirt",
+      "from": [
+        60,
+        66
+      ],
+      "to": [
+        60,
+        149
+      ]
+    },
+    {
+      "id": "xishan_lu",
+      "name": "西山路",
+      "kind": "dirt",
+      "from": [
+        16,
+        150
+      ],
+      "to": [
+        16,
+        190
+      ]
+    },
+    {
+      "id": "zhong_xiang",
+      "name": "中巷",
+      "kind": "dirt",
+      "from": [
+        16,
+        190
+      ],
+      "to": [
+        200,
+        190
+      ]
+    },
+    {
+      "id": "nan_xiang",
+      "name": "南巷",
+      "kind": "dirt",
+      "from": [
+        110,
+        236
+      ],
+      "to": [
+        295,
+        236
+      ]
+    },
+    {
+      "id": "liangcang_xiang",
+      "name": "粮仓巷",
+      "kind": "dirt",
+      "from": [
+        111,
+        190
+      ],
+      "to": [
+        111,
+        236
+      ]
+    },
+    {
+      "id": "guoyuan_xiaojing",
+      "name": "果园小径",
+      "kind": "dirt",
+      "from": [
+        40,
+        112
+      ],
+      "to": [
+        60,
+        112
+      ]
+    }
+  ]
+}

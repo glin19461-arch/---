@@ -1,0 +1,158 @@
+# ============================================================
+# decision.tmpl —— 居民决策 prompt 模板
+# ============================================================
+#
+# 🔴 归属模块：M5（内容与配置）
+#
+# 版本历史（prompt 必须版本控制，旧版一律留 src/llm/prompts/archive/）：
+#   v1  2026-10-01  M1 放下占位版（取自阶段 0 实测通过的文本）
+#                   → archive/decision_v1_m1.tmpl
+#   v2  2026-10-01  M5 重写
+#                   · 修正 observe 的 target 规则（占位版漏了「可填居民 ID」，
+#                     与 docs/契约/数据结构.md §3.1.1 不符）
+#                   · 措辞重写
+#                   · 块名 / trim_priority / 变量集 **一个没改**
+#   v3  2026-10-04  M5 加「起因」槽（`W-C30` 甲案 · 出处 docs/M0-裁决-M3-T10语义方案.md §3.1）
+#                   · 新增块 trigger_reason（`trim_priority=1`，插在 goal 与 memories 之间）
+#                   · 变量 12 → 13；**原有块名 / trim_priority / 其余变量一个没动**
+#                   · 时序：本改动**必须先于** M3 传参落地 —— 否则新槽的占位符
+#                     未匹配会**原样残留**，L8「零残留」当场红（PromptBuilder.fill 的行为）
+#   v4  2026-10-04  M0（代 M5）修 target 规则（`W-C33` · 出处 docs/M5-派单-W-C33-observe的target规则.md）
+#                   · 起因：E-5 长跑实测 `observe target=player` 被世界层拒 **25 次**
+#                   · 病根：本段 target 规则与 docs/契约/数据结构.md §3.1.1 **表不一致**（三处）：
+#                     ① `observe` 没说「不能是玩家」⇒ 模型从下方「对地点/玩家写 0」学到"玩家能当 target"
+#                     ② `eat` / `sleep` 多写了「或【居民】ID」（契约：地点 ID 或空）
+#                     ③ `talk_to` 等四个少写了「也可以是玩家」（契约 §3.1.2 明写 `player` 合法）
+#                   · 现按契约表**逐行对齐**。**块名 / trim_priority / 变量集一个没动**（纯措辞）
+#                   ⚠️ 本文件头**不要**写带花括号的变量名（它会被变量扫描当成真的变量，
+#                      从而让"块里少了变量"这类缺陷静默变绿）。
+#
+# ------------------------------------------------------------
+# 🔴 长度预算（这一节是血泪）
+# ------------------------------------------------------------
+# 模板每多 100 字 ≈ 每次请求多 78 input token ≈ 每次多花 ¥0.000156。
+# 按 5 居民 ×13 次/日 = 65 次算，日成本多 ¥0.0101。
+# S5 红线是 ≤¥0.15/游戏日。M5 第一版重写时多加了 293 字（一个 behavior_notes 块
+# + 一堆说明），实测输入从 818 涨到 1106 token，日成本推算 ¥0.1745 —— **直接破线**。
+# 现在这版是砍完的。改动前先跑 tests/verify_content.gd 的「prompt 长度预算」那一项。
+#
+# ------------------------------------------------------------
+# 三条硬约束（改这个文件之前先读）
+# ------------------------------------------------------------
+#
+# ① 🔴 全文必须出现 "json" 字样。
+#    DeepSeek 开了 response_format=json_object 之后，prompt 正文里没有
+#    "json" 会直接返 400。M1 的 DeepSeekProvider.preflight() 会拦住，
+#    表现为"请求被拒"，很容易被误判成代码 bug。
+#
+# ② 🔴 必须显式列出可用的地点 ID 与居民 ID。
+#    实测不给清单时，模型不知道有哪些 place_id，target 语义合理率只有 22%
+#    （瞎填居民 ID、乱造地点名）。给了清单 → 100%。
+#    LLM 不会猜对它不知道的 ID —— 这是硬约束，不是优化项。
+#
+# ③ 🔴 输出要求块必须是 trim_priority=0（永不截断）。
+#    否则预算紧张时它会被裁掉，模型不知道该输出什么格式，
+#    校验必然失败，然后进入"重试→再失败"的死循环。
+#
+# 以上三条由 tests/verify_content.gd 自动检查，不靠人眼。
+#
+# ------------------------------------------------------------
+# 变量（{{变量名}} 由 M3 的组装逻辑替换，渲染器见 tests/PromptFixture.gd 的 fill()）
+# ------------------------------------------------------------
+#   persona_lines  该居民的人设全文（含底线条款）        来自 config/agents_config.json
+#   place          当前位置名                            来自 M2
+#   day / time     第几天 / HH:MM                        来自 M2
+#   today_seed     当日种子事件的一句话描述              来自 M2
+#   status         生理状态 + 心情                        来自 M2
+#   memories       记忆条目，已拼成多行                  来自 M3
+#   relations      关系条目，已拼成多行                  来自 M3
+#   goal           当前日程块的目标                      来自 M3
+#   action_list    动作白名单，用 " / " 连接             来自 ContractTypes.ACTION_WHITELIST
+#   place_list     地点清单 "id(名字)"，用 、 连接        来自 config/places.json
+#   resident_list  居民清单 "id(名字)"，用 、 连接        来自 config/agents_config.json
+#   trigger_reason **触发本次决策的起因**（一句话）        来自 M3 的 TriggerJudge
+#                  🔴 2026-10-04 新增（`W-C30` 甲案）；块 `trim_priority=1`
+#                  ⚠️ 只属于本模板 —— `dialogue.tmpl` **没有**这个槽（T8/T9 走 dialogue 时不发）
+#
+# 🔴 上表就是 M5↔M3 的**模板变量契约**，共 13 个。新增变量必须先上报 M3，
+#    不能偷偷加（见 docs/M5-内容规范.md §3.2）。
+#    ⚠️ 口径：**只数 `=== block: ... ===` 段内正文里的变量**；文件头注释里出现的不算。
+#    （文件头那段「=== block: <label> | trim_priority=<n> ===」本身会被正则当成 `{{变量名}}`
+#     之类的东西误读，是**注释**，不是变量。）
+#
+# ------------------------------------------------------------
+# 段格式
+# ------------------------------------------------------------
+#   === block: <label> | trim_priority=<n> ===
+#   ...正文...
+#   === end ===
+#
+#   段落顺序 = PromptPack.blocks 的数组顺序。M1 按这个顺序拼接，不做重排。
+#   行首的 # 是注释，解析器会丢弃「段外」的所有行 —— 所以文件头写多少注释都不花钱。
+#   trim_priority：0=永不截断，数字越大越先被裁。
+
+
+=== block: persona | trim_priority=0 ===
+{{persona_lines}}
+=== end ===
+
+
+=== block: situation | trim_priority=1 ===
+【你此刻的处境】
+位置：{{place}}   时间：第{{day}}天 {{time}}   今天：{{today_seed}}
+状态：{{status}}
+=== end ===
+
+
+=== block: relations | trim_priority=2 ===
+【你和他们的关系】
+{{relations}}
+=== end ===
+
+
+=== block: goal | trim_priority=2 ===
+【你原本打算】
+{{goal}}
+=== end ===
+
+
+=== block: trigger_reason | trim_priority=1 ===
+【你此刻被叫住的原因】
+{{trigger_reason}}
+=== end ===
+
+
+=== block: memories | trim_priority=3 ===
+【你记得的事】（按与此刻的相关度排序）
+{{memories}}
+=== end ===
+
+
+=== block: output_rules | trim_priority=0 ===
+【输出要求】
+只输出一个 JSON 对象，不要解释、不要 markdown 代码块。
+
+  thought    : 你此刻的想法，一句话（别人看不到）
+  action     : 只能选一个 —— {{action_list}}
+  target     : 填什么取决于 action，照下面填（只能填清单里的 ID）：
+                 · move_to / work                          → 【地点】ID
+                 · talk_to / argue_with / comfort / avoid  → 【居民】ID；**也可以是玩家**（清单里的 `player`）
+                 · eat / sleep                             → 【地点】ID，也可留空
+                 · observe                                 → 【地点】或【居民】ID，也可留空（🔴 **不能是玩家**）
+                 · wait                                    → 必须留空
+  dialogue   : talk_to 时必填你要说的那句话；其余情况留空。说人话，别长。
+  importance : 0-10 的整数，这件事对你多重要
+  affinity_delta    : 可选。-20~20 整数，对 target 的好感变化：投缘 → 1~3；被冒犯 → 负。
+  familiarity_delta : 可选。0~10 整数，对 target 的熟悉度变化，**只增不减**：初识 → 2~3。
+  ⚠️ 两者仅当 target 是【居民】ID 时才算；对地点/玩家写 0。
+
+【可用地点 ID】
+{{place_list}}
+
+【可用居民 ID】
+{{resident_list}}
+
+两个合法示例：
+{"thought": "老周今天脸色发白，得问问他咋回事", "action": "talk_to", "target": "res_04", "dialogue": "老周，你这脸色不对啊，昨晚没睡好？", "importance": 6, "affinity_delta": 1, "familiarity_delta": 1}
+{"thought": "雨太大了，先去咖啡馆躲躲", "action": "move_to", "target": "cafe", "dialogue": "", "importance": 4, "affinity_delta": 0, "familiarity_delta": 0}
+=== end ===

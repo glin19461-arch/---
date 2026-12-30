@@ -1,0 +1,114 @@
+# ============================================================
+# daily_summary.tmpl —— 居民「每日总结」prompt 模板
+# ============================================================
+#
+# 🔴 归属模块：M5（内容与配置）
+#
+# 版本历史：
+#   v1  2026-10-01  M5 新建
+#
+# ------------------------------------------------------------
+# 什么时候用这套模板（PromptPack.call_type = "daily_summary"）
+# ------------------------------------------------------------
+# 每天 22:00（T6_daily_summary，见 config/decision_rules.json），每个居民各一次。
+# 它产出**一条 reflection 类型的记忆**（MemoryEntry.type = "reflection"，
+# 见 数据结构 §11），也就是本项目「反思机制」的 v1 降级版：
+# 不做累计重要性阈值触发，改成每日一句总结。
+#
+# 🔴 它同时承担人设漂移自评（架构说明 §7.2 第 3 条）：
+#    让模型自己回答「今天你的言行像不像你自己」，偏离就记下来。
+#    所以输出里必须有一项 in_character。
+#
+# ------------------------------------------------------------
+# 🔴 契约已就绪（REQ-027，2026-10-01）：schema agent_daily_summary
+#    见 docs/契约/数据结构.md §5.1.1。本模板可直接投产。
+# ------------------------------------------------------------
+# 契约 docs/契约/数据结构.md §5.1 原本只定义了 agent_decision 一个 schema，
+# 而 ContractTypes.CALL_TYPES 里已经有 daily_summary。
+# 本模板需要的新 schema：agent_daily_summary（已获批，见上）
+#
+#   name     : "agent_daily_summary"
+#   required : ["summary", "mood", "importance", "in_character"]
+#   types    : summary=string, mood=string, importance=int, in_character=bool
+#   ranges   : importance = [0, 10]
+#
+# 为什么另开一个而不是复用 agent_decision：
+#   每日总结没有「动作」可做。硬套 agent_decision 就得填 action / target /
+#   dialogue 三个没意义的字段，而 M6 的日志统计会按 call_type 和 action 分组
+#   （见 tests/observability/），脏字段会直接污染统计口径。
+#
+# ------------------------------------------------------------
+# 三条硬约束（同 decision.tmpl，改本文件前先读）
+# ------------------------------------------------------------
+# ① 🔴 全文必须出现 "json" 字样。DeepSeek 开 json_object 后没有它会直接 400。
+# ② ⚠️ 「显式列出地点 / 居民 ID」这条**本模板不适用** —— 每日总结不选地点也不选
+#    对象，输出里没有 target。所以本文件不含 place_list / resident_list，
+#    这是对的，不是漏写。tests/verify_content.gd 对这条约束只检查
+#    decision.tmpl 与 dialogue.tmpl。
+# ③ 🔴 输出要求块必须 trim_priority=0（永不截断）。
+#
+# ------------------------------------------------------------
+# 变量（{{变量名}} 由 M3 替换）
+# ------------------------------------------------------------
+# 复用 decision.tmpl 的 4 个：
+#   persona_lines / day / today_seed / status
+#
+# 🔴 本模板新增 1 个（**必须通知 M3**）：
+#   today_events   今天你经历过的事，已拼成多行自然语言、带时间前缀
+#                  （来自 M3 的记忆流，按当天 + 重要性挑，建议 5-10 条）
+#
+# ------------------------------------------------------------
+# 段格式（同 decision.tmpl）
+# ------------------------------------------------------------
+#   === block: <label> | trim_priority=<n> ===
+#   ...正文...
+#   === end ===
+
+
+=== block: persona | trim_priority=0 ===
+{{persona_lines}}
+=== end ===
+
+
+=== block: context | trim_priority=1 ===
+【今天是第几天】
+第{{day}}天。今天镇上：{{today_seed}}
+=== end ===
+
+
+=== block: today_events | trim_priority=1 ===
+【今天你经历过的事】
+{{today_events}}
+=== end ===
+
+
+=== block: state_now | trim_priority=2 ===
+【一天下来，你现在是什么状态】
+{{status}}
+=== end ===
+
+
+=== block: output_rules | trim_priority=0 ===
+【你要做什么】
+一天快过完了。你要在睡前回想一下今天，用**你自己的口气**留下一句总结。
+不是流水账 —— 挑你今天最放在心上的那件事，说说你怎么看。
+这句话明天之后你会记得，所以写得像你自己会想的事。
+
+另外，你要老实回答一个问题：今天你的言行，像不像你自己？
+如果你觉得自己说了不像自己的话、做了平时不会做的事，就把 in_character 填 false。
+
+【输出要求】
+只输出一个 JSON 对象，不要任何解释、不要 markdown 代码块、不要多余文字。
+
+字段如下：
+  summary      : 你今天的总结，一到两句话，用你的口气。
+                 不要写「今天我和某某做了某某」这种记账式的话，
+                 要写你**怎么想**的。比如「今儿那盘棋，他悔了三次，我没提。」
+  mood         : 一天下来你的心情，一个词或短句（比如「踏实」/「有点堵」/「没劲」）。
+  importance   : 0 到 10 的整数。今天这一天对你有多重要，你自己判断。
+  in_character : true 或 false。今天你像不像你自己。
+                 false 表示你觉得自己跑偏了。
+
+下面是一个合法的 JSON 输出，照这个格式来（**这只是格式样例，不是内容样例**）：
+{"summary": "今儿那盘棋他又悔了三次，我没提。散场的时候他走得比谁都快。", "mood": "挺得意", "importance": 4, "in_character": true}
+=== end ===

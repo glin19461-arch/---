@@ -1,0 +1,164 @@
+{
+  "_doc": "🔴 W-C93（P8-S3）：新居民候补池。人口动态里「有人搬来」时从这里取一位（取走即标记 used，同局不重复）。结构与 config/agents_config.json 的一条同形（缺 id 由 GameState 自动分配）。S3b 会用 LLM 生成的新人追加到这里（生成一次、之后复用）。 🔴 W-C94b（2026-10-31）：原稿把落脚点写成 `inn`，而 config/places.json 里**没有这个地点**（真实是 tea_house）⇒ 新居民会被 M2 兜底到 plaza、日程里的 inn 也无效。已全部改为 tea_house。**改池子时必须对着 places.json 核 id**。",
+  "candidates": [
+    {
+      "name": "阿绣",
+      "sprite": "",
+      "color": "#c98b6b",
+      "_role": "绣娘",
+      "personality": {
+        "traits": [
+          "手巧",
+          "怕生",
+          "记仇"
+        ],
+        "lines": "我是从下游柳溪镇搬来的，原先在绣坊做活。手比嘴快，话少，别人说话时我多半在低头穿针。怕生，头几天大概只敢跟一两个人搭话；但谁要是糟蹋了我的活计，我能记很久。喜欢安静的地方，午后会找个有光的地方坐着绣东西。"
+      },
+      "initial_state": {
+        "hunger": 40,
+        "energy": 70,
+        "mood": "拘谨",
+        "location": "tea_house"
+      },
+      "initial_relations": {},
+      "schedule_template": [
+        {
+          "start_sec": 21600,
+          "end_sec": 25200,
+          "activity": "吃早饭",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 25200,
+          "end_sec": 43200,
+          "activity": "在铺子里绣活",
+          "place": "shop"
+        },
+        {
+          "start_sec": 43200,
+          "end_sec": 46800,
+          "activity": "吃午饭",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 46800,
+          "end_sec": 64800,
+          "activity": "在铺子里绣活",
+          "place": "shop"
+        },
+        {
+          "start_sec": 64800,
+          "end_sec": 75600,
+          "activity": "回住处歇着",
+          "place": "tea_house"
+        }
+      ]
+    },
+    {
+      "name": "周砚",
+      "sprite": "",
+      "color": "#7f8fa6",
+      "_role": "落第书生",
+      "personality": {
+        "traits": [
+          "话多",
+          "清高",
+          "穷"
+        ],
+        "lines": "考了三回没中，索性不考了，带着一箱书来镇上投亲。爱掉书袋，一句话能引三段典故，被人打断也不恼，只是笑笑接着说。清高，看不上做买卖的，可自己又穷得叮当响。夜里常不睡，在灯下抄书换钱。"
+      },
+      "initial_state": {
+        "hunger": 45,
+        "energy": 60,
+        "mood": "踌躇",
+        "location": "tea_house"
+      },
+      "initial_relations": {},
+      "schedule_template": [
+        {
+          "start_sec": 25200,
+          "end_sec": 28800,
+          "activity": "在客栈抄书",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 28800,
+          "end_sec": 43200,
+          "activity": "在广场闲坐看书",
+          "place": "plaza"
+        },
+        {
+          "start_sec": 43200,
+          "end_sec": 46800,
+          "activity": "吃午饭",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 46800,
+          "end_sec": 61200,
+          "activity": "在客栈抄书",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 61200,
+          "end_sec": 72000,
+          "activity": "在街上转",
+          "place": "plaza"
+        }
+      ]
+    },
+    {
+      "name": "柳芽",
+      "sprite": "",
+      "color": "#8fbf7f",
+      "_role": "药铺学徒",
+      "personality": {
+        "traits": [
+          "勤快",
+          "嘴甜",
+          "爱打听"
+        ],
+        "lines": "十五岁，家里养的，送到镇上药铺当学徒。勤快，见谁都笑，嘴甜得让人不好意思凶她。爱打听，镇上谁家的事她都知道一半，另一半是猜的。怕黑，天一擦黑就不肯一个人走。"
+      },
+      "initial_state": {
+        "hunger": 50,
+        "energy": 80,
+        "mood": "雀跃",
+        "location": "clinic"
+      },
+      "initial_relations": {},
+      "schedule_template": [
+        {
+          "start_sec": 21600,
+          "end_sec": 28800,
+          "activity": "在药铺抓药",
+          "place": "clinic"
+        },
+        {
+          "start_sec": 28800,
+          "end_sec": 32400,
+          "activity": "去集市跑腿",
+          "place": "plaza"
+        },
+        {
+          "start_sec": 32400,
+          "end_sec": 43200,
+          "activity": "在药铺抓药",
+          "place": "clinic"
+        },
+        {
+          "start_sec": 43200,
+          "end_sec": 46800,
+          "activity": "吃午饭",
+          "place": "tea_house"
+        },
+        {
+          "start_sec": 46800,
+          "end_sec": 64800,
+          "activity": "在药铺抓药",
+          "place": "clinic"
+        }
+      ]
+    }
+  ]
+}

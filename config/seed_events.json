@@ -1,0 +1,269 @@
+{
+  "_doc": "戏剧性种子池。契约定义见 docs/契约/数据结构.md §12 SeedEvent、docs/架构说明.md §3。由 M5 提供，M2 消费（每日抽签注入）。",
+  "_contract_version": "1.0",
+  "_m5_revision": "2026-10-05 M5 扩充（P2-A 冲突种子）：32 → 40 个，🔴 **新增第 5 类 `conflict`（人际冲突）8 条**，五类各 8 严格均衡。契约 §12 的 `category` 枚举已由 M0 加 `conflict`（commit 6d35c47），`src/contract/Types.gd` 的 `SEED_CATEGORIES` 同步 —— 不加枚举这 8 条会被 SeedSystem **静默丢弃**。8 条 `weight` 全取 **1.0**（理由见 `_balance_note`）。🔴 schema 未变、未新增字段。｜2026-10-04（C 内容铺量）：24 → 32 个，四类各 8 个严格均衡。本轮每类 +2：weather 加冰雹 / 化雪返潮，object 加渡口木板断 / 有人的羊跑丢，person 加办喜事 / 外乡人打听旧物件，event 加渡口小集 / 土地庙上香。",
+  "_red_line": "🔴 红线：desc 只提供『发生了什么』，绝不写居民该怎么反应。",
+  "_examples": "✅ 可以写『今天下了一整天暴雨』　❌ 不可写『暴雨让所有人躲进咖啡馆』",
+  "_self_check": "自查方法：通读每条 desc，问『这句话是不是在替某个居民做决定？』。命中以下词汇即为高危（🔴 **真源 = `tests/ContentChecks.gd` 的 `SEED_FORBIDDEN_WORDS` 常量，共 14 词**；`tests/verify_content.gd` 会拦）：都躲、纷纷、全都、大家都、于是、结果就、只好去、跑去、议论起来、围观、躲进、聚到、凑过去、一起去看。",
+  "_neutral_rule": "种子可以用『有人』『有人家』这类不定主语（那是情境本身，没指定是谁），但不得点名具体居民后描述其反应。",
+  "_injection": "每个游戏日开局时从池中按 weight 抽 1 个，写入 WorldState.daily_seed，广播事件，由 T7 触发居民反应。",
+  "_why_40": "20 游戏日窗口要抽 20 次。池子 32 个时平均每个出现 0.625 次；到 C 轮为止，**32 是『戏剧性种子』的上限** —— 再往上扩，多数种子一次都不出现，等于白写。⚠️ **2026-10-05 P2-A 破例到 40**，理由是**新增的第 5 类不是「再铺量」**：`conflict` 是给 `T3_social_conflict` 喂上游数据的**功能性燃料**（T3 现全库 0 触发），它的价值由『**有没有冲突发生**』衡量，**不由单条种子出现几次衡量**。🔴 **代价是真实的、不要粉饰**：既有 1.0 权重的种子 20 日出现次数从 0.645 降到 **0.513**（约 60% 的种子整轮一次都不出现）。⇒ **40 是新的上限**；要再扩，请先扩长跑窗口或先合并低效种子，**不要继续往池子里塞**。",
+
+  "seeds": [
+    {
+      "id": "seed_rain",
+      "category": "weather",
+      "desc": "今天下了一整天暴雨，路面全是积水。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_heatwave",
+      "category": "weather",
+      "desc": "今天酷暑，午后气温高得反常，树荫底下都闷。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_fog",
+      "category": "weather",
+      "desc": "今天起了大雾，十步开外看不清人影。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_cold_snap",
+      "category": "weather",
+      "desc": "今天突然降温，风又硬又冷，比昨天冷了一大截。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_wind",
+      "category": "weather",
+      "desc": "今天刮了一整天大风，晾在外面的东西被吹得满地跑。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_night_rain",
+      "category": "weather",
+      "desc": "夜里下过一场雨，早上地面还是湿的，石板上有点滑。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_hail",
+      "category": "weather",
+      "desc": "午后砸了一阵冰雹，个头不小，屋顶和菜地响成一片。",
+      "weight": 0.8
+    },
+    {
+      "id": "seed_thaw",
+      "category": "weather",
+      "desc": "今天化雪返潮，墙根和路上到处都是湿漉漉的水汽。",
+      "weight": 0.8
+    },
+
+    {
+      "id": "seed_lost_wallet",
+      "category": "object",
+      "desc": "有人在镇上的路上丢了一个钱包，里面装着不少钱。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_rare_goods",
+      "category": "object",
+      "desc": "老街杂货铺今天进了一批平时见不到的货。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_lost_cat",
+      "category": "object",
+      "desc": "镇上有人家的猫跑丢了，一整晚没回来。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_broken_bench",
+      "category": "object",
+      "desc": "广场上那张老石凳今天裂了一道缝。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_broken_oven",
+      "category": "object",
+      "desc": "面包店的烤炉今天坏了，修的人说要等两天才能来。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_muddy_well",
+      "category": "object",
+      "desc": "镇上那口老井今天打上来的水是浑的。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_broken_plank",
+      "category": "object",
+      "desc": "渡口上船的木板今天断了一截，搭在对岸的那块也松了。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_lost_goat",
+      "category": "object",
+      "desc": "后山有人家的羊跑丢了，圈门开着一整夜没关。",
+      "weight": 1.0
+    },
+
+    {
+      "id": "seed_stranger",
+      "category": "person",
+      "desc": "镇口来了一个陌生面孔，说是路过，但待了一整天没走。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_letter",
+      "category": "person",
+      "desc": "镇上那个公共信箱里多了一封信，收件人那一栏是空着的。",
+      "weight": 0.8
+    },
+    {
+      "id": "seed_busker",
+      "category": "person",
+      "desc": "镇口来了个卖艺的，一整天都在那儿拉琴。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_returner",
+      "category": "person",
+      "desc": "镇上有一户人家的亲戚从外地回来了，好几年没见着人。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_old_talk",
+      "category": "person",
+      "desc": "今天有人在镇上打听好几年前的旧事。",
+      "weight": 0.8
+    },
+    {
+      "id": "seed_outsider",
+      "category": "person",
+      "desc": "今天有外地口音的人在镇上转了大半天，见人就搭话。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_wedding",
+      "category": "person",
+      "desc": "镇上有一户人家今天办喜事，门口挂上了红布，请了桌。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_relic_seeker",
+      "category": "person",
+      "desc": "有个外乡人今天在镇上转悠，逢人就问土地庙里的旧物件。",
+      "weight": 0.8
+    },
+
+    {
+      "id": "seed_festival",
+      "category": "event",
+      "desc": "镇上今天有个小节日，比平时热闹些。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_power_out",
+      "category": "event",
+      "desc": "镇东头今天停了半天电。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_water_out",
+      "category": "event",
+      "desc": "镇上今天停了一天自来水，各家得自己去挑水。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_plaza_repair",
+      "category": "event",
+      "desc": "广场要修缮，围了一圈栏杆，占了半边地方。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_river_rise",
+      "category": "event",
+      "desc": "青溪河的水位今天涨了不少，比平时浑。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_market_day",
+      "category": "event",
+      "desc": "今天是赶集的日子，镇外来了不少摆摊的，集市空地上支起了一片棚子。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_pier_fair",
+      "category": "event",
+      "desc": "渡口边上今天摆起了小摊，来往过河的人比平时多。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_temple_fair",
+      "category": "event",
+      "desc": "今天是土地公的日子，庙前摆着香案和供果。",
+      "weight": 1.0
+    },
+
+    {
+      "id": "seed_rumor_price",
+      "category": "conflict",
+      "desc": "镇上有人传话：东头那家的货今天卖贵了，比上回高出一截。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_public_remark",
+      "category": "conflict",
+      "desc": "今天集市上有人当着好几摊人的面，把西头那家以前的一件事说了一遍。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_misheard_tale",
+      "category": "conflict",
+      "desc": "镇上有人把一句听来的话又传给了别人，传到最后跟原来的意思对不上了。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_old_debt",
+      "category": "conflict",
+      "desc": "有人翻出了好几年前的一笔旧账，说当年那件事到现在也没说清。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_taken_spot",
+      "category": "conflict",
+      "desc": "集市上有人把摊子摆到了别人的老位置上，那块地方的地界一直没个明说。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_fair_share",
+      "category": "conflict",
+      "desc": "镇上有几户人家在说同一件事：分东西的时候，有一家总比别人少拿。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_broken_promise",
+      "category": "conflict",
+      "desc": "有人提起一桩早先说好的事，说当时答应下来的人到现在也没动静。",
+      "weight": 1.0
+    },
+    {
+      "id": "seed_same_work",
+      "category": "conflict",
+      "desc": "镇上有一桩活计，两户人家都去揽过，最后只落在了一户手上。",
+      "weight": 1.0
+    }
+  ],
+
+  "_coverage": {
+    "weather": 8,
+    "object": 8,
+    "person": 8,
+    "event": 8,
+    "conflict": 8,
+    "total": 40
+  },
+  "_balance_note": "🔴 **五类**数量完全相等（各 8），保证单日抽签不会长期偏向某一类。weight 可调某些种子的出现频率，默认 1.0；涉及隐私或激烈情境的五条（seed_letter / seed_old_talk / seed_hail / seed_thaw / seed_relic_seeker）取 0.8，避免频繁触发。⚠️ **2026-10-05 新增的第 5 类 `conflict` 是这条先例的例外 —— 8 条全取 1.0**：那条「降频」的理由是『避免激烈情境**频繁触发**』，而 P2-A 的目的**恰恰是要冲突发生**（T3 全库 0 触发，需要有上游冲突动作喂它）；且 M3 的诊断要在真实样本上做，样本越薄越不可靠。现总权重 = 27×1.0 ＋ 5×0.8 ＋ 8×1.0 = **39.0**，单日抽到 conflict 的概率 = 8/39 = **20.51%**，20 游戏日期望 **4.10 天**（若按原拟的 0.8 则只有 3.42 天）。",
+  "_landing_note": "落点提示（不写进 desc，只给人看）：weather 类无地点；object 类落在 shop / bakery / plaza / dock / orchard / 镇上各处；person 类落在 town_gate / temple；event 类落在 market / plaza / dock / temple；🔴 conflict 类落在 market / plaza / tea_house / barber / dock —— **都要「有旁人、非私密」的场所**（冲突要被同地点的人感知到，T3 才可能触发；落在 private 的 home_* 上等于白给）。新增种子前先看 config/places.json 有没有对得上的落点，没有就先加地点。"
+}

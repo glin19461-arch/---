@@ -1,0 +1,100 @@
+{
+  "_doc": "LLM 接口层配置。契约定义见 docs/契约/接口定义.md §I-LLM、docs/架构说明.md §13。",
+  "_contract_version": "1.0",
+  "_secret_rule": "🔴 API Key 不写在本文件。按 api_key_env 指定的环境变量读取；环境变量缺失时回落到 secrets/secrets.json（已 gitignore）。",
+
+  "active_provider": "deepseek",
+  "_active_provider_note": "切换模型 = 改这一行，无需改代码。可选值：deepseek | doubao | qwen | mock。mock 为离线假数据，用于无网/省钱的链路测试。",
+
+  "providers": {
+    "deepseek": {
+      "base_url": "https://api.deepseek.com",
+      "chat_path": "/chat/completions",
+      "model": "deepseek-chat",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "supports_json_object": true,
+      "supports_json_schema": false,
+      "pricing": {
+        "input_cny_per_mtok": 2.0,
+        "output_cny_per_mtok": 8.0
+      },
+      "note": "deepseek-chat 原生支持 response_format=json_object，可强制输出合法 JSON。模型名以官方最新文档为准。🔴 开了 json_object 后 prompt 正文必须出现 'json' 字样，否则 400 —— 已由 DeepSeekProvider.preflight() 拦截。"
+    },
+    "doubao": {
+      "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+      "chat_path": "/chat/completions",
+      "model": "",
+      "api_key_env": "DOUBAO_API_KEY",
+      "supports_json_object": true,
+      "supports_json_schema": false,
+      "pricing": {
+        "input_cny_per_mtok": 0.8,
+        "output_cny_per_mtok": 2.0
+      },
+      "note": "豆包需要先在火山方舟控制台创建推理接入点（ep-xxx），把接入点 id 填到 model。⚠️ pricing 是占位估值，用之前请按官网报价核对。"
+    },
+    "qwen": {
+      "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "chat_path": "/chat/completions",
+      "model": "qwen-plus",
+      "api_key_env": "QWEN_API_KEY",
+      "supports_json_object": true,
+      "supports_json_schema": false,
+      "pricing": {
+        "input_cny_per_mtok": 0.8,
+        "output_cny_per_mtok": 2.0
+      },
+      "note": "阿里云百炼 OpenAI 兼容模式。⚠️ pricing 是占位估值，用之前请按官网报价核对。"
+    },
+    "mock": {
+      "base_url": "",
+      "chat_path": "",
+      "model": "mock",
+      "api_key_env": "",
+      "supports_json_object": true,
+      "supports_json_schema": false,
+      "note": "不发网络请求，返回预置的合法 JSON。用于 M1/M3 离线联调，不产生费用。支持故障注入（非法 JSON / schema 不符 / 超时 / 500），M3 的降级路径靠它测。"
+    }
+  },
+
+  "max_concurrency": 3,
+  "_max_concurrency_note": "同时进行的 HTTP 请求上限。本机 16GB 内存，保守取 3。Mock 不发网络请求，不受此限。",
+
+  "max_prompt_tokens": 6000,
+  "_max_prompt_tokens_note": "输入 token 上限。超了 M1 按 trim_priority 裁块（priority 0 永不裁）。DeepSeek 上下文 64K，这里取小值是主动压成本与延迟 —— 决策场景用不到那么多上下文。",
+
+  "timeout_sec": 10,
+  "_timeout_sec_note": "单次请求超时。超时计入失败，走重试。",
+
+  "max_retries": 2,
+  "retry_backoff_sec": [1, 3],
+  "_retry_note": "重试次数与退避间隔（秒）。注意：超时不重试（浪费配额），只对 HTTP 5xx / JSON 不合法重试。",
+
+  "max_output_tokens": 400,
+  "_max_output_tokens_note": "输出上限。决策与对话都在 200 字内，400 够用且省钱。",
+
+  "temperature": {
+    "normal": 0.4,
+    "high_tension": 0.8
+  },
+  "_temperature_note": "high_tension 用于冲突类场景（T3 触发时），让反应更有戏剧性。",
+
+  "quota": {
+    "per_game_hour_per_agent": 5,
+    "daily_cost_warn_cny": 10.0,
+    "daily_cost_hard_stop_cny": 30.0
+  },
+  "_quota_note": "🔴 W-C61（2026-10-06）口径已改：令牌桶 = 单居民每【游戏小时】最多 5 次 LLM 调用。旧名 per_hour_per_agent 已删 —— 它是『现实小时』语义，改名不留旧名（防同名不同义）。换算 = reality_seconds_per_game_day ÷ 24（现档 1008 ⇒ 1 游戏小时 = 42 现实秒；反过来 **1 现实小时 = 3600÷42 ≈ 85.7 游戏小时**）⇒ 单居民**现实小时**吞吐上限 ≈ 5 × 85.7 ≈ **428 次**（旧口径恒为 5 次/现实小时 ⇒ **约 86 倍**）。🔴 契约 §3 与诊断里写的『抬到约 85 / 约 17 倍』是**单位混算**（把 1008÷60 = 16.8 当成了『游戏小时/现实小时』）：真实倍数 ≈ **86**，实测式已写在上句。⚠️ 那是**理论上界**，真钱由日成本守线兜底（见 `config/decision_rules.json` → `frequency_budget._cost_coupling`）。按标称 16 次/游戏日 ≈ 0.67 次/游戏小时，余量仍很大。⚠️ 日成本（daily_cost_warn_cny / hard_stop_cny）**不走这个时钟**，仍按【现实日】重置 —— 它是唯一防『真钱跑飞』的兜底，别改。⚠️ 值复核待 M0：5 是『现实小时』语义下定的，改口径后现实吞吐抬约 **86 倍**（理论上界，由日成本守线兜底）；本单未擅改值。",
+
+  "fallback": {
+    "fail_streak_to_low_power": 3
+  },
+  "_fallback_note": "连续失败 3 次进入低电量模式（暂停 LLM，走本地规则）。单次失败时该居民发呆 30 分钟（= ContractTypes.DEFAULT_WAIT_SEC，代码内定义，不在此处配）。",
+
+  "logging": {
+    "log_llm_calls": false,
+    "dir": "user://logs",
+    "log_prompt_body": false
+  },
+  "_logging_note": "log_llm_calls 写入 llm_calls.jsonl。log_prompt_body 关掉可显著减小日志体积，只在排查时开。"
+}

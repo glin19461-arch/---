@@ -1,0 +1,315 @@
+{
+  "_doc": "地点与连通图。契约定义见 docs/契约/数据结构.md §10 Place / PlaceGraph。由 M5 提供数据，M2 消费（寻路）。",
+  "_contract_version": "1.0",
+  "_m5_revision": "2026-10-04 M5 扩图（C 内容铺量）：17 地点 / 28 边 → 25 地点 / 45 边。新增 blacksmith（赵铁匠铺）、noodle_shop（小满面馆）、temple（镇口土地庙）、dock（青溪渡口）、orchard（后山果园）、barber（老街剃头摊）、warehouse（镇粮仓）、night_stall（夜市摊区）+ 5 间新居民私宅（home_06~home_10）。🔴 schema 未变、未新增字段。 🔴 2026-12-09 W-C112 全镇布局重排 v2（十字主街+环巷，建筑门朝街，门前小院）：31 地点坐标全量重排、边表 56 → 42，道路改由 config/town_roads.json 12 条街道中心线承载（不再由边表推导）。",
+  "_coord_note": "rect = [x, y, w, h]，单位是『格』（不是像素）。格数 × config/world_config.json 的 map.tile_size 才是像素。地图总尺寸 400x300 格。",
+  "_hours_note": "open_hours = [start_sec, end_sec]，游戏内秒。[0, 86400] 表示全天开放。",
+  "_why_expand": "① 补语义落点：temple 接『上香许愿』类 event 种子，warehouse 接『囤货 / 少东西』类 object 种子，orchard 接『后山』类事件，dock 接渡口类。② 给新增 5 位居民安工作地与常驻点，并让他们与老人**共享**广场 / 集市 / 茶馆，制造新的 T2 同地点组合。③ night_stall 是全图唯一夜间开放地点，没有它夜班居民夜里无处可去 ⇒ T5 永远触发不了。",
+  "_hours_design": "🔴 night_stall 的 open_hours 是 [68400, 86400]（19:00–24:00），全图**唯一**夜间开放地 —— 刻意如此。res_06 老陈打更人夜里巡镇需要一个『夜里有人、有灯』的落点，否则他的日程只能全落在私宅。",
+
+  "places": [
+    {
+      "id": "plaza",
+      "name": "青云广场",
+      "rect": [160, 120, 80, 60],
+      "tags": ["public", "social"],
+      "open_hours": [0, 86400],
+      "note": "全镇中心。老人下棋、闲人扎堆的地方。全天开放。"
+    },
+    {
+      "id": "market",
+      "name": "集市空地",
+      "rect": [112, 25, 66, 30],
+      "tags": ["public", "social"],
+      "open_hours": [18000, 57600],
+      "note": "05:00-16:00。镇北边一块夯土空地，平时没人，逢集才热闹。『赶集』类种子的落点。"
+    },
+    {
+      "id": "town_gate",
+      "name": "青云镇口",
+      "rect": [184, 4, 32, 30],
+      "tags": ["public"],
+      "open_hours": [0, 86400],
+      "note": "镇北入口，班车在这里停。外来者、卖艺的、走亲戚的都从这儿进。全天开放。"
+    },
+    {
+      "id": "cafe",
+      "name": "阿May咖啡馆",
+      "rect": [244, 129, 24, 20],
+      "tags": ["food", "social"],
+      "open_hours": [25200, 79200],
+      "note": "07:00-22:00。年轻人聚集地，也是消息集散地。"
+    },
+    {
+      "id": "bakery",
+      "name": "李婶面包店",
+      "rect": [134, 129, 24, 20],
+      "tags": ["food", "work"],
+      "open_hours": [21600, 64800],
+      "note": "06:00-18:00。李婶的工作地点。"
+    },
+    {
+      "id": "tea_house",
+      "name": "老街茶馆",
+      "rect": [34, 129, 24, 20],
+      "tags": ["food", "social"],
+      "open_hours": [21600, 72000],
+      "note": "06:00-20:00。一壶茶坐半天的地方。老王和老周除了广场，也常往这儿跑 —— 想找人下棋得先猜他们在哪头。"
+    },
+    {
+      "id": "shop",
+      "name": "老街杂货铺",
+      "rect": [62, 129, 22, 20],
+      "tags": ["food", "public"],
+      "open_hours": [25200, 75600],
+      "note": "07:00-21:00。买日用品的地方，也是『进货稀罕货』类种子的落点。"
+    },
+    {
+      "id": "workshop",
+      "name": "老王木工坊",
+      "rect": [82, 165, 28, 24],
+      "tags": ["work"],
+      "open_hours": [28800, 68400],
+      "note": "08:00-19:00。王大爷的工作地点，平时半开着门。"
+    },
+    {
+      "id": "clinic",
+      "name": "镇卫生所",
+      "rect": [203, 213, 24, 22],
+      "tags": ["work", "public"],
+      "open_hours": [28800, 61200],
+      "note": "08:00-17:00。"
+    },
+    {
+      "id": "school",
+      "name": "青云小学",
+      "rect": [168, 211, 29, 24],
+      "tags": ["work", "public"],
+      "open_hours": [27000, 61200],
+      "note": "07:30-17:00。老周以前教书的地方。"
+    },
+    {
+      "id": "river_bank",
+      "name": "青溪河岸",
+      "rect": [296, 30, 40, 44],
+      "tags": ["public"],
+      "open_hours": [0, 86400],
+      "note": "河边。散步、发呆、独自待着的地方。"
+    },
+    {
+      "id": "forest_path",
+      "name": "后山林道",
+      "rect": [20, 12, 76, 54],
+      "tags": ["public"],
+      "open_hours": [0, 86400],
+      "note": "镇子后山。清静，但也偏。"
+    },
+    {
+      "id": "blacksmith",
+      "name": "赵铁匠铺",
+      "rect": [58, 167, 22, 22],
+      "tags": ["work"],
+      "open_hours": [27000, 64800],
+      "note": "07:30-18:00。★C 铺量新增。镇西头，跟老王木工坊挨着 —— 两个手艺人隔着几步路，一个打铁一个做木活，是最容易起『同行相轻又互相帮衬』戏的一对。res_08 赵铁匠的工作地点。"
+    },
+    {
+      "id": "noodle_shop",
+      "name": "小满面馆",
+      "rect": [178, 100, 20, 20],
+      "tags": ["food", "work"],
+      "open_hours": [18000, 72000],
+      "note": "05:00-20:00。★C 铺量新增。广场北面的小面馆，天没亮就开火。res_10 小满的工作地点 —— 她的作息与李婶（面包店）部分重叠但不完全同步，两人都在凌晨备料，有机会撞上。"
+    },
+    {
+      "id": "temple",
+      "name": "镇口土地庙",
+      "rect": [222, 33, 24, 22],
+      "tags": ["public"],
+      "open_hours": [21600, 72000],
+      "note": "06:00-20:00。★C 铺量新增。北镇口东侧一间小庙，供着土地公。res_09 孙婆婆常驻。也是『上香许愿』『打听旧物件』类种子的落点。"
+    },
+    {
+      "id": "dock",
+      "name": "青溪渡口",
+      "rect": [296, 138, 40, 24],
+      "tags": ["work", "public"],
+      "open_hours": [14400, 72000],
+      "note": "04:00-20:00。★C 铺量新增。河边摆渡的地方，天不亮就有人过河赶早市。res_07 阿岚的常驻点 —— 她 04:00 就在这儿，与老周 07:00 的河边晨练、阿May 22:00 的河边散步都错开，是 T5 非日程偶遇的关键落点。"
+    },
+    {
+      "id": "orchard",
+      "name": "后山果园",
+      "rect": [24, 80, 35, 30],
+      "tags": ["public"],
+      "open_hours": [0, 86400],
+      "note": "★C 铺量新增。镇西北山坡上的一片果园。偏，安静，是『独自待着』和『果子出事』类种子的落点。全天开放。"
+    },
+    {
+      "id": "barber",
+      "name": "老街剃头摊",
+      "rect": [203, 104, 18, 16],
+      "tags": ["public", "social"],
+      "open_hours": [28800, 64800],
+      "note": "08:00-18:00。★C 铺量新增。广场东北角一个露天剃头摊，一把椅子一面镜子。剃头匠不是常驻居民（不开 LLM），但这个点位给居民一个白天在广场附近逗留的由头 —— 提高广场一带的 T2 同地点密度。"
+    },
+    {
+      "id": "warehouse",
+      "name": "镇粮仓",
+      "rect": [120, 213, 28, 22],
+      "tags": ["work", "public"],
+      "open_hours": [25200, 64800],
+      "note": "07:00-18:00。★C 铺量新增。镇南边的公家粮仓。『囤货』『少东西』『盘点』类种子的落点。"
+    },
+    {
+      "id": "night_stall",
+      "name": "夜市摊区",
+      "rect": [274, 35, 18, 20],
+      "tags": ["food", "social"],
+      "open_hours": [68400, 86400],
+      "note": "🔴 19:00-24:00。★C 铺量新增。全图唯一夜间开放的地点。河边往北一小片夜摊，点着灯。res_06 老陈打更人夜里巡到这儿歇脚。"
+    },
+
+    {
+      "id": "home_01",
+      "name": "王大爷家",
+      "rect": [112, 169, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_01"
+    },
+    {
+      "id": "home_02",
+      "name": "李婶家",
+      "rect": [88, 129, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_02"
+    },
+    {
+      "id": "home_03",
+      "name": "小林租屋",
+      "rect": [110, 129, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_03",
+      "note": "租的李婶家后院改建的小屋 —— 这层关系本身就是潜在摩擦点。"
+    },
+    {
+      "id": "home_04",
+      "name": "老周家",
+      "rect": [232, 215, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_04"
+    },
+    {
+      "id": "home_05",
+      "name": "阿May住处",
+      "rect": [270, 129, 22, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_05",
+      "note": "咖啡馆隔壁。"
+    },
+    {
+      "id": "home_06",
+      "name": "老陈住处",
+      "rect": [18, 169, 18, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_06",
+      "note": "★C 铺量新增。镇西最边上一间小屋，白天拉着窗帘 —— 他白天睡觉。"
+    },
+    {
+      "id": "home_07",
+      "name": "阿岚住处",
+      "rect": [300, 114, 22, 24],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_07",
+      "note": "★C 铺量新增。渡口边上的小屋，离河最近。"
+    },
+    {
+      "id": "home_08",
+      "name": "赵铁匠家",
+      "rect": [38, 169, 18, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_08",
+      "note": "★C 铺量新增。铁匠铺隔壁。"
+    },
+    {
+      "id": "home_09",
+      "name": "孙婆婆住处",
+      "rect": [250, 35, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_09",
+      "note": "★C 铺量新增。土地庙旁的一间。"
+    },
+    {
+      "id": "home_10",
+      "name": "小满住处",
+      "rect": [156, 100, 20, 20],
+      "tags": ["private"],
+      "open_hours": [0, 86400],
+      "owner": "res_10",
+      "note": "★C 铺量新增。面馆旁边的小间。"
+    },
+    {
+      "id": "farm_plot",
+      "name": "河湾自留地",
+      "rect": [202, 186, 24, 20],
+      "tags": ["work", "private"],
+      "open_hours": [0, 86400],
+      "note": "🔴 W-C78（P5）：玩家自留地。全域可锄（till）；作物只种在这里。W-C112 重排：南街东侧、卫生所正北。"
+    }
+  ],
+
+  "edges": [
+    { "from": "town_gate", "to": "market", "weight": 1 },
+    { "from": "town_gate", "to": "temple", "weight": 1 },
+    { "from": "town_gate", "to": "plaza", "weight": 2 },
+    { "from": "market", "to": "forest_path", "weight": 1 },
+    { "from": "market", "to": "noodle_shop", "weight": 1 },
+    { "from": "temple", "to": "home_09", "weight": 0.5 },
+    { "from": "home_09", "to": "night_stall", "weight": 1 },
+    { "from": "night_stall", "to": "river_bank", "weight": 1 },
+    { "from": "river_bank", "to": "dock", "weight": 1 },
+    { "from": "river_bank", "to": "home_07", "weight": 1 },
+    { "from": "forest_path", "to": "orchard", "weight": 1 },
+    { "from": "orchard", "to": "tea_house", "weight": 1 },
+    { "from": "tea_house", "to": "shop", "weight": 1 },
+    { "from": "shop", "to": "home_02", "weight": 1 },
+    { "from": "home_02", "to": "home_03", "weight": 0.5 },
+    { "from": "home_03", "to": "bakery", "weight": 1 },
+    { "from": "home_02", "to": "bakery", "weight": 1 },
+    { "from": "bakery", "to": "plaza", "weight": 1 },
+    { "from": "home_10", "to": "noodle_shop", "weight": 0.5 },
+    { "from": "home_10", "to": "plaza", "weight": 1 },
+    { "from": "noodle_shop", "to": "plaza", "weight": 1 },
+    { "from": "noodle_shop", "to": "barber", "weight": 1 },
+    { "from": "barber", "to": "plaza", "weight": 1 },
+    { "from": "plaza", "to": "cafe", "weight": 1 },
+    { "from": "cafe", "to": "home_05", "weight": 0.5 },
+    { "from": "home_05", "to": "dock", "weight": 1 },
+    { "from": "dock", "to": "home_07", "weight": 0.5 },
+    { "from": "tea_house", "to": "home_06", "weight": 1 },
+    { "from": "home_06", "to": "home_08", "weight": 1 },
+    { "from": "home_08", "to": "blacksmith", "weight": 0.5 },
+    { "from": "blacksmith", "to": "workshop", "weight": 1 },
+    { "from": "workshop", "to": "home_01", "weight": 1 },
+    { "from": "home_01", "to": "farm_plot", "weight": 1 },
+    { "from": "home_01", "to": "warehouse", "weight": 1 },
+    { "from": "farm_plot", "to": "plaza", "weight": 1 },
+    { "from": "farm_plot", "to": "clinic", "weight": 1 },
+    { "from": "warehouse", "to": "school", "weight": 1 },
+    { "from": "school", "to": "clinic", "weight": 1 },
+    { "from": "school", "to": "plaza", "weight": 1 },
+    { "from": "clinic", "to": "home_04", "weight": 1 },
+    { "from": "home_04", "to": "dock", "weight": 2 },
+    { "from": "home_05", "to": "river_bank", "weight": 1 }
+  ],
+  "_edges_note": "无向图，每条边只写一次。weight 是通行成本（默认 1），影响寻路与到达耗时估算。经验刻度：两点中心距 <100 格取 1，100~200 格取 2，同一栋楼里上下楼（如 home_xx 与工作地）取 0.5。",
+  "_graph_check": "31 个地点、42 条边。校验：从 plaza 出发可到达全部 30 个其他地点（tests/verify_content.gd 用 BFS 断言，不靠人眼）。每个地点度数 ≥2（无死胡同）。"
+}
